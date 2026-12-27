@@ -1441,6 +1441,27 @@ void test_process() {
           "a program past its time is ended, with what it started");
     check(!run_process(ProcessSpec{{"hydrogen-no-such-program-x"}, {}, {}, std::chrono::seconds(5), {}}).has_value(),
           "a program that does not exist");
+#else
+    auto r = run_process(ProcessSpec{{"sh", "-c", "echo out; echo err 1>&2; exit 3"}, {}, {}, std::chrono::seconds(30), {}});
+    check(r && r->exit_code == 3 && r->out == "out\n" && r->err == "err\n" && !r->timed_out,
+          "a program's exit code and both its streams");
+    r = run_process(ProcessSpec{{"sh", "-c", "printf %s \"$HYDROGEN_TEST_VALUE\""}, {}, {{"HYDROGEN_TEST_VALUE", "a b=c"}},
+                                std::chrono::seconds(30), {}});
+    check(r && r->out == "a b=c", "a variable set in the child's environment");
+    r = run_process(ProcessSpec{{"printf", "%s|", "a b", "", "$HOME \"'\\"}, {}, {}, std::chrono::seconds(30), {}});
+    check(r && r->out == "a b||$HOME \"'\\|", "arguments reach the program as they are, with no shell between");
+    r = run_process(ProcessSpec{{"pwd"}, "/", {}, std::chrono::seconds(30), {}});
+    check(r && r->exit_code == 0 && r->out == "/\n", "run in a directory");
+    r = run_process(ProcessSpec{{"cat"}, {}, {}, std::chrono::seconds(30), {}});
+    check(r && r->exit_code == 0 && r->out.empty(), "standard input is empty");
+    r = run_process(ProcessSpec{{"sh", "-c", "kill -TERM $$"}, {}, {}, std::chrono::seconds(30), {}});
+    check(r && r->exit_code == 128 + 15 && !r->timed_out, "a program ended by a signal");
+    const auto t0 = std::chrono::steady_clock::now();
+    r = run_process(ProcessSpec{{"sleep", "30"}, {}, {}, std::chrono::milliseconds(300), {}});
+    check(r && r->timed_out && std::chrono::steady_clock::now() - t0 < std::chrono::seconds(20),
+          "a program past its time is ended");
+    check(!run_process(ProcessSpec{{"hydrogen-no-such-program-x"}, {}, {}, std::chrono::seconds(5), {}}).has_value(),
+          "a program that does not exist");
 #endif
     check(!run_process(ProcessSpec{}).has_value(), "no program");
 }
