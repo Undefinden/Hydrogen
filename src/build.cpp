@@ -943,7 +943,14 @@ std::expected<std::unique_ptr<Build>, Error> Build::open(const fs::path& root_in
 
     // The shadow tree, in the temporary directory and never inside the root.
     static std::atomic<unsigned> counter{0};
-    const fs::path temp = fs::temp_directory_path(ec);
+    fs::path temp = fs::temp_directory_path(ec);
+#ifndef _WIN32
+    // By its real name: on macOS it is reached through a link (/var is
+    // /private/var), and Clang names files by where they really are.
+    if (!ec) {
+        temp = fs::canonical(temp, ec);
+    }
+#endif
     if (ec) {
         return std::unexpected(io_error("no temporary directory for the build: " + ec.message()));
     }
@@ -1433,7 +1440,8 @@ std::optional<std::string> tidy_version(std::string_view v) {
         if (l.find("clang version") != std::string_view::npos) {
             return std::nullopt;  // a compiler's, not clang-tidy's
         }
-        if (!line && l.starts_with("LLVM version ")) {
+        // A distribution puts its name first: "Ubuntu LLVM version 18.1.3".
+        if (!line && (l.starts_with("LLVM version ") || l.find(" LLVM version ") != std::string_view::npos)) {
             line = std::string(l);
         }
     }
