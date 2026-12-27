@@ -19,14 +19,30 @@ receipt.
 
 ## Download
 
-- **Windows (x64)**: `hydrogen-windows-x86_64.exe` from the
-  [latest release](https://github.com/Undefinden/Hydrogen/releases/latest).
-  It is one file, with nothing to install: run it from a terminal. It is not
-  code-signed, so Windows may warn before it first runs. To check the
-  download, compare `Get-FileHash hydrogen-windows-x86_64.exe` with the
-  `.sha256` file beside it.
-- **Linux and macOS**: build it from source, as in
+Each is one file on the
+[latest release](https://github.com/Undefinden/Hydrogen/releases/latest),
+with nothing to install: run it from a terminal.
+
+- **Windows (x64)**: `hydrogen-windows-x86_64.exe`. It is not code-signed, so
+  Windows may warn before it first runs.
+- **Linux (x86-64)**: `hydrogen-linux-x86_64`. It needs no library from the
+  system. Make it executable first: `chmod +x hydrogen-linux-x86_64`.
+- **macOS 15 or newer (Apple silicon)**: `hydrogen-macos`. Apple has not
+  notarized it, so macOS may block it when it comes from a browser. To allow
+  it, and make it executable:
+
+  ```sh
+  xattr -d com.apple.quarantine hydrogen-macos
+  chmod +x hydrogen-macos
+  ```
+
+- **Anything else**, Intel Macs included: build it from source, as in
   [Building and testing](#building-and-testing).
+
+To check a download, compare its SHA-256 with the `.sha256` file beside it:
+`Get-FileHash <file>` on Windows, `sha256sum <file>` on Linux,
+`shasum -a 256 <file>` on macOS. `hydrogen update` works on Windows only;
+elsewhere, download the new release.
 
 `hydrogen check` needs nothing else. `hydrogen repair` and `--build` use your
 own GCC or Clang.
@@ -675,7 +691,11 @@ The tests (`ctest`):
 3. Package it: `tools/package.cmake` writes `hydrogen-windows-x86_64.exe`
    and its `.sha256`, the two assets `hydrogen update` looks for, and
    `latest.json`, the document that names them.
-4. Tag `v1.0.0`, and attach the two assets and the verification to the
-   GitHub release.
+4. Draft the `v1.0.0` release on GitHub, with the two assets and the
+   verification attached. Run `.github/workflows/downloads.yml` on it: it
+   builds the Linux and macOS downloads, runs the tests, tries each on
+   systems that did not build it, and attaches it with its `.sha256`. It
+   refuses a release that is already published. Then publish the draft,
+   which makes the tag.
 5. Then publish `latest.json` at https://undefinden.com/hydrogen/latest.json.
    Last, so that it never names a download that is not there yet.

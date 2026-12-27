@@ -96,4 +96,6 @@ The first release.
   tree rules' fixes, and `--all-branches`.
 - 2,191 real headers: none refused; every accepted fix compiles the same.
 - The same test suite on Linux x86-64 (Ubuntu 24.04) and macOS arm64
-  (macOS 15); there, build from source: the download is for Windows.
+  (macOS 15).
+- Downloads for Windows x64, Linux x86-64 and macOS 15 or newer on Apple
+  silicon. The Linux one was also run on Alpine, Debian, Ubuntu and Fedora.
