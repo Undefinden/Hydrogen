@@ -353,9 +353,9 @@ elseif(CASE MATCHES "^build_")
     set(expect_text "int g(int* p) { return p == 0; }\n")
   elseif(CASE STREQUAL "build_tidy_codegen_refused")
     # A clang-tidy fix that calls another overload: the object differs, the
-    # run is refused, nothing is written.
+    # run is refused, nothing is written. The check by its name and its older one.
     fixture(a.cpp "#include <string>\nstd::size_t f(const std::string& s) { return s.find(\"a\"); }\n")
-    file(WRITE "${dir}/src/.clang-tidy" "Checks: '-*,performance-prefer-single-char-overloads'\n")
+    file(WRITE "${dir}/src/.clang-tidy" "Checks: '-*,performance-prefer-single-char-overloads,performance-faster-string-find'\n")
     compdb("${GXX}" "-std=c++23;-O2" a.cpp)
     list(APPEND extra_args "--tidy=${TIDY}")
     set(INPUT 0)
@@ -502,13 +502,13 @@ if(args MATCHES "^check;" AND NOT CASE MATCHES "^(usage_error|build_file_target|
   endif()
   if(CASE STREQUAL "build_tidy_nullptr")
     string(REGEX MATCH "\"before\": \"([0-9a-f]+)\", \"after\": \"([0-9a-f]+)\"" m "${receipt}")
-    if(NOT m OR NOT CMAKE_MATCH_1 STREQUAL CMAKE_MATCH_2 OR NOT receipt MATCHES "\"tidy\": \"LLVM version"
+    if(NOT m OR NOT CMAKE_MATCH_1 STREQUAL CMAKE_MATCH_2 OR NOT receipt MATCHES "\"tidy\": \"([A-Za-z]+ )?LLVM version"
        OR NOT receipt MATCHES "\"rule\": \"HX001\"" OR NOT out MATCHES "1 diagnostic without a fix, not judged"
        OR NOT out MATCHES "clang-tidy read the fixed tree again")
       message(FATAL_ERROR "${CASE}: the tidy fix is not recorded as held to the object\n${out}\n${receipt}")
     endif()
   endif()
-  if(CASE STREQUAL "build_tidy_disabled" AND (receipt MATCHES "\"rule\": \"HX001\"" OR NOT receipt MATCHES "\"tidy\": \"LLVM version"))
+  if(CASE STREQUAL "build_tidy_disabled" AND (receipt MATCHES "\"rule\": \"HX001\"" OR NOT receipt MATCHES "\"tidy\": \"([A-Za-z]+ )?LLVM version"))
     message(FATAL_ERROR "${CASE}: a disabled rule was reported, or clang-tidy not recorded\n${receipt}")
   endif()
   if(CASE STREQUAL "build_tidy_codegen_refused" AND NOT receipt MATCHES "object code changed")
