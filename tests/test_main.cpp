@@ -1040,13 +1040,22 @@ void test_build_parts() {
     }
     check(split_posix_command("g++ a#b x~y") == S{"g++", "a#b", "x~y"}, "# and ~ inside a word are letters");
 
+    // An absolute path of this platform: on a drive on Windows, with none elsewhere.
+#ifdef _WIN32
+    const std::string drive = "C:";
+#else
+    const std::string drive;
+#endif
+    const auto at = [&](std::string_view path) { return drive + std::string(path); };
+
     // The database.
-    const std::string root = "C:/proj";
-    auto db = parse_compile_commands(R"([{"directory": "C:/proj/build", "file": "../src/a.cpp",
-        "arguments": ["g++", "-c", "../src/a.cpp"]},
-        {"directory": "C:/proj/build", "file": "C:/proj/src/b.cpp", "command": "g++ -c \"C:/proj/src/b.cpp\""}])");
-    check(db && db->size() == 2 && (*db)[0].file == fs::path("C:/proj/src/a.cpp").lexically_normal() &&
-              (*db)[1].args == S{"g++", "-c", "C:/proj/src/b.cpp"},
+    const std::string root = at("/proj");
+    auto db = parse_compile_commands("[{\"directory\": \"" + at("/proj/build") + "\", \"file\": \"../src/a.cpp\"," +
+                                     "\"arguments\": [\"g++\", \"-c\", \"../src/a.cpp\"]}, {\"directory\": \"" +
+                                     at("/proj/build") + "\", \"file\": \"" + at("/proj/src/b.cpp") +
+                                     "\", \"command\": \"g++ -c \\\"" + at("/proj/src/b.cpp") + "\\\"\"}]");
+    check(db && db->size() == 2 && (*db)[0].file == fs::path(at("/proj/src/a.cpp")).lexically_normal() &&
+              (*db)[1].args == S{"g++", "-c", at("/proj/src/b.cpp")},
           "a database, arguments and command");
     check(!parse_compile_commands("{}").has_value(), "a database that is not a list");
     check(!parse_compile_commands(R"([{"file": "a.c", "arguments": ["cc"]}])").has_value(), "an entry with no directory");
@@ -1201,18 +1210,18 @@ void test_build_parts() {
     Toolchain gnu{CompilerKind::gcc, "g++ 16", "x86_64-w64-mingw32"};
     Toolchain llvm{CompilerKind::clang, "clang 23", "x86_64-w64-windows-gnu"};
     CompileCommand cmd;
-    cmd.directory = fs::path("C:/proj/build");
-    cmd.file = fs::path("C:/proj/src/a.cpp").lexically_normal();
-    cmd.args = {"g++", "-I../inc", "-isystem", "C:/sdk/inc", "-I", "C:/proj/build/gen", "-DX=../src/a.cpp", "-c",
+    cmd.directory = fs::path(at("/proj/build"));
+    cmd.file = fs::path(at("/proj/src/a.cpp")).lexically_normal();
+    cmd.args = {"g++", "-I../inc", "-isystem", at("/sdk/inc"), "-I", at("/proj/build/gen"), "-DX=../src/a.cpp", "-c",
                 "../src/a.cpp", "-o", "a.o", "-MD", "-MF", "a.d", "-fdiagnostics-color=always"};
-    auto sc = shadow_command(cmd, "C:/proj", "C:/tmp/sh", "C:/proj/build", gnu, "C:/tmp/o/0.o", "C:/tmp/o/0.d");
+    auto sc = shadow_command(cmd, at("/proj"), at("/tmp/sh"), at("/proj/build"), gnu, at("/tmp/o/0.o"), at("/tmp/o/0.d"));
     const auto has = [&](std::string_view a) { return sc && std::find(sc->begin(), sc->end(), a) != sc->end(); };
-    check(has("-IC:/tmp/sh/inc") && has("C:/sdk/inc") && has("C:/proj/build/gen") && has("-DX=../src/a.cpp") &&
-              has("C:/tmp/sh/src/a.cpp") && !has("a.o") && !has("a.d") && !has("-fdiagnostics-color=always") &&
+    check(has("-I" + at("/tmp/sh/inc")) && has(at("/sdk/inc")) && has(at("/proj/build/gen")) && has("-DX=../src/a.cpp") &&
+              has(at("/tmp/sh/src/a.cpp")) && !has("a.o") && !has("a.d") && !has("-fdiagnostics-color=always") &&
               has("-g0") && has("-Wno-error") && has("-fdiagnostics-parseable-fixits") &&
               has("-fno-diagnostics-show-caret"),
           "paths into the tree moved, the build directory's kept, outputs Hydrogen's");
-    sc = shadow_command(cmd, "C:/proj", "C:/tmp/sh", "C:/proj/build", llvm, "C:/tmp/o/0.o", "C:/tmp/o/0.d");
+    sc = shadow_command(cmd, at("/proj"), at("/tmp/sh"), at("/proj/build"), llvm, at("/tmp/o/0.o"), at("/tmp/o/0.d"));
     check(has("-mno-incremental-linker-compatible") && has("-fdiagnostics-absolute-paths") &&
               !has("-fno-diagnostics-show-caret"),
           "Clang for Windows: no time stamp in the object, carets kept for its fix-its");
@@ -1224,24 +1233,29 @@ void test_build_parts() {
              {{"clang++", "@CMakeFiles\\a.dir\\a.cpp.obj.modmap", "-c", "../src/a.cpp"}, "module scanning: Clang's map"},
              {{"g++", "../src/a.cpp"}, "no -c"},
              {{"g++", "-E", "-c", "../src/a.cpp"}, "-E"},
-             {{"C:/VS/cl.exe", "/c", "../src/a.cpp"}, "cl"},
+             {{at("/VS/cl.exe"), "/c", "../src/a.cpp"}, "cl"},
              {{"clang-cl", "-c", "../src/a.cpp"}, "clang-cl"},
              {{"g++", "-c", "../src/b.cpp"}, "its file not among its arguments"}}) {
         CompileCommand c = cmd;
         c.args = bad;
-        check(!shadow_command(c, "C:/proj", "C:/tmp/sh", "C:/proj/build", gnu, "o", "d").has_value(), "refused: " + why);
+        check(!shadow_command(c, at("/proj"), at("/tmp/sh"), at("/proj/build"), gnu, "o", "d").has_value(), "refused: " + why);
     }
     {
         CompileCommand c = cmd;
         c.args = {"clang++", "@CMakeFiles/a.dir/a.cpp.obj.modmap", "-c", "../src/a.cpp"};
-        const auto r = shadow_command(c, "C:/proj", "C:/tmp/sh", "C:/proj/build", llvm, "o", "d");
+        const auto r = shadow_command(c, at("/proj"), at("/tmp/sh"), at("/proj/build"), llvm, "o", "d");
         check(!r && r.error().find("CMAKE_CXX_SCAN_FOR_MODULES=OFF") != std::string::npos,
               "a module map is refused as module scanning, with the way out");
     }
-    check(path_inside("C:/proj/src/a.cpp", "C:/proj") && path_inside("C:/proj", "C:/proj") &&
-              !path_inside("C:/project/a.cpp", "C:/proj") && !path_inside("C:/a.cpp", "C:/proj") &&
-              path_inside("C:/PROJ/x/../a.c", "C:/proj"),
-          "inside a directory, normalized, case ignored on Windows");
+    check(path_inside(at("/proj/src/a.cpp"), at("/proj")) && path_inside(at("/proj"), at("/proj")) &&
+              !path_inside(at("/project/a.cpp"), at("/proj")) && !path_inside(at("/a.cpp"), at("/proj")) &&
+              path_inside(at("/proj/x/../a.c"), at("/proj")),
+          "inside a directory, normalized");
+#ifdef _WIN32
+    check(path_inside("C:/PROJ/x/../a.c", "C:/proj"), "inside a directory, case ignored on Windows");
+#else
+    check(!path_inside("/PROJ/a.c", "/proj"), "inside a directory, case kept");
+#endif
 }
 
 // The YAML subset clang-tidy's --export-fixes writes, and what is made of it.
@@ -1420,6 +1434,9 @@ void test_tidy_parts() {
     check(tidy_version("LLVM (http://llvm.org/):\n  LLVM version 23.1.3\n  Optimized build.\n") ==
               std::optional<std::string>("LLVM version 23.1.3"),
           "clang-tidy's --version");
+    check(tidy_version("Ubuntu LLVM version 18.1.3\n  Optimized build.\n") ==
+              std::optional<std::string>("Ubuntu LLVM version 18.1.3"),
+          "clang-tidy's --version, with a distribution's name before it");
     check(!tidy_version("clang version 23.1.3\nTarget: x86_64-w64-windows-gnu\n") &&
               !tidy_version("g++ (GCC) 16.2.0\n") && !tidy_version(""),
           "a compiler's --version is not clang-tidy's");
@@ -1541,7 +1558,14 @@ void test_updater() {
     check(choose_release(release_doc("v1.0.1", false, false), current, "hydrogen-linux-x86_64", downloads).has_value() == false,
           "another platform's asset without its checksum: refused");
 
-    const std::string binary = "MZ" + std::string(200, '\x90');
+#if defined(_WIN32)
+    const std::string magic = "MZ";
+#elif defined(__APPLE__)
+    const std::string magic = "\xCF\xFA\xED\xFE";
+#else
+    const std::string magic = "\x7F" "ELF";
+#endif
+    const std::string binary = magic + std::string(200, '\x90');
     const std::string sum = sha256_hex(binary);
     std::string upper = sum;
     for (char& c : upper) {
