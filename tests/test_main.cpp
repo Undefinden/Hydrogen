@@ -1477,6 +1477,15 @@ void test_process() {
     r = run_process(ProcessSpec{{"sleep", "30"}, {}, {}, std::chrono::milliseconds(300), {}});
     check(r && r->timed_out && std::chrono::steady_clock::now() - t0 < std::chrono::seconds(20),
           "a program past its time is ended");
+    // What it started ends too: the inner shell would write the file after 1 s.
+    const fs::path late = fs::temp_directory_path() / "hydrogen-late-test";
+    std::error_code ec;
+    fs::remove(late, ec);
+    r = run_process(ProcessSpec{{"sh", "-c", "(sleep 1; echo late > \"$HYDROGEN_TEST_VALUE\") & wait"}, {},
+                                {{"HYDROGEN_TEST_VALUE", late.string()}}, std::chrono::milliseconds(200), {}});
+    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    check(r && r->timed_out && !fs::exists(late), "and so is what it started");
+    fs::remove(late, ec);
     check(!run_process(ProcessSpec{{"hydrogen-no-such-program-x"}, {}, {}, std::chrono::seconds(5), {}}).has_value(),
           "a program that does not exist");
 #endif
@@ -1832,6 +1841,24 @@ void test_repair_parts() {
     check(!ch.ambiguous && ch.order.front() == 0, "the error's own fix-it outranks a note's alternative");
     ch = choose_candidate({vc(Origin::note_fixit, 0, "x"), vc(Origin::note_fixit, 0, "y")});
     check(ch.ambiguous, "two notes' alternatives that differ: ambiguous");
+    // Clang 17 and 18 at "total += x" with its ";" missing: "(" ends the
+    // reading early, so fewer errors are left than with the right ";".
+    const auto shows = [&](VerifiedCandidate v, std::size_t n) {
+        v.unmasked = n;
+        return v;
+    };
+    ch = choose_candidate({shows(vc(Origin::token, 2, "x("), 2), vc(Origin::fixit, 3, "x;"),
+                           shows(vc(Origin::token, 4, "x>"), 1)});
+    check(ch.order == std::vector<std::size_t>{1, 0, 2} && !ch.ambiguous,
+          "the compiler's clean fix before a guessed token that shows new errors");
+    ch = choose_candidate({shows(vc(Origin::token, 3, "x("), 1), vc(Origin::fixit, 3, "x;")});
+    check(ch.order.front() == 1 && !ch.ambiguous, "and with as many errors left");
+    ch = choose_candidate({vc(Origin::token, 2, "x)"), vc(Origin::fixit, 3, "x;")});
+    check(ch.order.front() == 0, "a guessed token that shows none is ranked by the errors left");
+    ch = choose_candidate({shows(vc(Origin::project_header, 1, "#include \"a.h\""), 1), vc(Origin::suggestion, 2, "y")});
+    check(ch.order.front() == 0, "a header that lets the compiler read on is ranked by the errors left");
+    ch = choose_candidate({shows(vc(Origin::token, 2, "x("), 2), shows(vc(Origin::fixit, 3, "x;"), 1)});
+    check(ch.order.front() == 0, "a fix that shows new errors itself has no such place");
     ch = choose_candidate({vc(Origin::project_header, 0, "a", 1), vc(Origin::project_header, 0, "b")});
     check(!ch.ambiguous && ch.order.front() == 1, "fewer warnings added first");
 
