@@ -1,0 +1,157 @@
+# The Linux and macOS downloads of a release: each is built, put through the
+# whole test suite, run on systems that did not build it, and only then
+# attached, with its checksum, to the release's draft. Started by hand; a
+# release already published is never touched.
+name: downloads
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The draft release's tag
+        required: true
+        default: v1.0.0
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, ${{ matrix.file }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          # Everything linked in, the C library too: it runs on any x86-64 Linux.
+          - file: hydrogen-linux-x86_64
+            os: ubuntu-24.04
+            link: -static -s
+          # GCC's libraries linked in; what is left is macOS's own.
+          - file: hydrogen-macos
+            os: macos-15
+            link: -static-libstdc++ -static-libgcc
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 ninja-build
+          echo "GXX=$(command -v g++-14)" >> "$GITHUB_ENV"
+
+      - name: Tools (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install gcc ninja
+          echo "GXX=$(ls "$(brew --prefix gcc)"/bin/g++-[0-9]* | head -1)" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          "$GXX" --version
+          git ls-tree HEAD include/hydrogen src tests tools CMakeLists.txt
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER="$GXX" -DHYDROGEN_TEST_GXX="$GXX" \
+            -DCMAKE_EXE_LINKER_FLAGS="${{ matrix.link }}" \
+            -DHYDROGEN_UPDATE_URL=https://undefinden.com/hydrogen/latest.json \
+            -DHYDROGEN_UPDATE_REPO=undefinden/hydrogen
+          cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --parallel 4 --output-on-failure
+
+      - name: Needs nothing but the system
+        run: |
+          file build/hydrogen
+          if [ "$RUNNER_OS" = Linux ]; then
+            file build/hydrogen | grep -q 'statically linked'
+          else
+            otool -L build/hydrogen
+            otool -l build/hydrogen | grep -A4 LC_BUILD_VERSION
+            codesign --verify --verbose build/hydrogen
+            ! otool -L build/hydrogen | tail -n +2 | grep -vE '^[[:space:]]+/usr/lib/'
+          fi
+          ! grep -a -E '/home/runner|/Users/runner' build/hydrogen
+
+      - name: Package
+        run: |
+          mkdir dist
+          cp build/hydrogen "dist/${{ matrix.file }}"
+          cd dist
+          shasum -a 256 "${{ matrix.file }}" > "${{ matrix.file }}.sha256"
+          cat *.sha256
+          ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.file }}
+          path: dist/*
+          if-no-files-found: error
+
+  try:
+    name: Try, ${{ matrix.name }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - {name: Linux systems, os: ubuntu-24.04, file: hydrogen-linux-x86_64}
+          - {name: macOS, os: macos-15, file: hydrogen-macos}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.file }}
+
+      - name: As someone who downloaded it
+        run: |
+          shasum -a 256 -c "${{ matrix.file }}.sha256"
+          chmod +x "${{ matrix.file }}"
+          cat > try.sh <<'END'
+          set -eu
+          h=$1
+          d=$(mktemp -d)
+          "$h" version
+          printf '#pragma once\n#define FLAGS A | B\n' > "$d/a.h"
+          code=0
+          echo 0 | "$h" check "$d" --prompt || code=$?
+          test "$code" = 1
+          grep -qx '#define FLAGS (A | B)' "$d/a.h"
+          "$h" verify "$d/.hydrogen-receipt.json"
+          "$h" check "$d" --no-input
+          echo "works here"
+          END
+          if [ "$RUNNER_OS" = Linux ]; then
+            for image in alpine:3.20 debian:11 ubuntu:20.04 fedora:40; do
+              echo "== $image"
+              docker run --rm -v "$PWD:/w:ro" "$image" sh /w/try.sh /w/${{ matrix.file }}
+            done
+          else
+            sw_vers
+            env -i PATH=/usr/bin:/bin TMPDIR="$TMPDIR" sh try.sh "$PWD/${{ matrix.file }}"
+          fi
+
+  attach:
+    name: Attach to the draft
+    needs: try
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - name: Attach
+        run: |
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          shasum -a 256 -c hydrogen-linux-x86_64.sha256 hydrogen-macos.sha256
+          gh release upload "$TAG" --clobber hydrogen-linux-x86_64 hydrogen-linux-x86_64.sha256 \
+            hydrogen-macos hydrogen-macos.sha256
+          gh release view "$TAG" --json isDraft,assets --jq '.isDraft, (.assets[] | "\(.name) \(.size)")'
