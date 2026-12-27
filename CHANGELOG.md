@@ -95,4 +95,5 @@ The first release.
 - A bounds-checked fuzzer that checks every fix's shape and structure, the
   tree rules' fixes, and `--all-branches`.
 - 2,191 real headers: none refused; every accepted fix compiles the same.
-- Linux is not tested.
+- The same test suite on Linux x86-64 (Ubuntu 24.04) and macOS arm64
+  (macOS 15); there, build from source: the download is for Windows.

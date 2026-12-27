@@ -17,6 +17,20 @@ receipt.
   releases are at
   [github.com/undefinden/hydrogen](https://github.com/undefinden/hydrogen/releases).
 
+## Download
+
+- **Windows (x64)**: `hydrogen-windows-x86_64.exe` from the
+  [latest release](https://github.com/Undefinden/Hydrogen/releases/latest).
+  It is one file, with nothing to install: run it from a terminal. It is not
+  code-signed, so Windows may warn before it first runs. To check the
+  download, compare `Get-FileHash hydrogen-windows-x86_64.exe` with the
+  `.sha256` file beside it.
+- **Linux and macOS**: build it from source, as in
+  [Building and testing](#building-and-testing).
+
+`hydrogen check` needs nothing else. `hydrogen repair` and `--build` use your
+own GCC or Clang.
+
 ## Seen working
 
 Recorded from a Windows terminal, in real time, nothing cut. The videos are in
@@ -229,7 +243,10 @@ declared in this scope`), and every class is handled the same way.
    - every unit that compiled at the start still compiles, to a
      byte-identical object.
 3. **Choice.** Candidates that hold are ranked by errors left, then
-   warnings added, then source, then size. The best is taken only when it is
+   warnings added, then source, then size. One exception: a wrong token can
+   make a compiler stop early and report less, so a token Hydrogen guessed
+   that shows new errors comes last when the compiler has a fix of its own
+   that shows none. The best is taken only when it is
    unambiguous. That means every other candidate as good gives the same
    tokens, or the best is the compiler's own suggestion and the rest are
    Hydrogen's guesses. Two different repairs that hold equally well are
@@ -401,8 +418,8 @@ changed). `hydrogen verify` does not build again. It checks the receipt's
 files and digest, and records the build only as the receipt has it.
 
 Limits: only GCC and Clang, as their drivers take options; tested on
-Windows with WinLibs GCC 16.2 and Clang 23.1. The process runner has a
-POSIX path, which is untested.
+Windows with WinLibs GCC 16.2 and Clang 23.1, on Ubuntu 24.04 with GCC 14.2
+and Clang 18.1, and on macOS 15 with GCC 16.2 and Apple Clang 17.
 
 ### With clang-tidy
 
@@ -583,9 +600,11 @@ Builds are reproducible: source and build paths are mapped away
 stamp at zero. `tools/check_reproducible.cmake` builds twice, in two
 directories, and compares every executable's SHA-256.
 
-Tested on Windows x64, with GCC 16.2 and Clang 23.1 (MinGW-w64, UCRT). The
-POSIX paths (`fsync` of directories, `isatty`, `/proc/self/exe`) are written
-but have not been built or run on Linux.
+Tested on Windows x64, with GCC 16.2 and Clang 23.1 (MinGW-w64, UCRT). It is
+also built with GCC, and its tests run, on Linux x86-64 (Ubuntu 24.04) and on
+macOS arm64 (macOS 15), by `.github/workflows/tests.yml`. The macOS run has no
+clang-tidy, so the `--tidy` cases that need one are not run there. The release
+proof (`tools/release_proof.cmake`) is run on Windows only.
 
 The tests (`ctest`):
 - `unit`, `tests/test_main.cpp`, about 1,160 checks:
