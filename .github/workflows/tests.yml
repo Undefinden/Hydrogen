@@ -1,0 +1,54 @@
+# Builds Hydrogen and runs its whole test suite on Linux and macOS.
+name: tests
+
+on:
+  push:
+    paths-ignore: ['media/**', '**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux, GCC
+            os: ubuntu-24.04
+          - name: macOS, GCC
+            os: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 ninja-build
+          echo "GXX=$(command -v g++-14)" >> "$GITHUB_ENV"
+
+      - name: Tools (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install gcc ninja
+          echo "GXX=$(ls "$(brew --prefix gcc)"/bin/g++-[0-9]* | head -1)" >> "$GITHUB_ENV"
+
+      - name: Versions
+        run: |
+          uname -a
+          cmake --version
+          "$GXX" --version
+          git ls-tree HEAD include/hydrogen src tests tools media README.md CMakeLists.txt
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER="$GXX" -DHYDROGEN_TEST_GXX="$GXX"
+          cmake --build build --parallel -- -k 0
+
+      - name: Test
+        run: ctest --test-dir build --parallel 4 --output-on-failure
