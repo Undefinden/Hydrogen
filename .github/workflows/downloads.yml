@@ -70,9 +70,9 @@ jobs:
             otool -L build/hydrogen
             otool -l build/hydrogen | grep -A4 LC_BUILD_VERSION
             codesign --verify --verbose build/hydrogen
-            ! otool -L build/hydrogen | tail -n +2 | grep -vE '^[[:space:]]+/usr/lib/'
+            if otool -L build/hydrogen | tail -n +2 | grep -vE '^[[:space:]]+/usr/lib/'; then exit 1; fi
           fi
-          ! grep -a -E '/home/runner|/Users/runner' build/hydrogen
+          if grep -a -E '/home/runner|/Users/runner' build/hydrogen; then exit 1; fi
 
       - name: Package
         run: |
