@@ -59,7 +59,8 @@ std::string_view platform_asset() {
 
 namespace {
 
-std::string version_text(const Version& v) {
+// Used by the Windows build alone, the only one with an update channel.
+[[maybe_unused]] std::string version_text(const Version& v) {
     return std::to_string(v.major) + "." + std::to_string(v.minor) + "." + std::to_string(v.patch);
 }
 
