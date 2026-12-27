@@ -37,7 +37,10 @@
 //      The file is put back; the next candidate is tried.
 //   3. Choice (choose_candidate). Held candidates are ranked by errors left,
 //      warnings added, source (in the order above), bytes changed, and the
-//      order they were made. The best is unambiguous when every other
+//      order they were made; but a token Hydrogen guessed that shows new
+//      errors comes last where the compiler has a fix of its own that shows
+//      none and adds no warning, as a wrong token can end the compiler's
+//      reading early and leave fewer errors. The best is unambiguous when every other
 //      candidate as good in errors and warnings gives the same tokens (white
 //      space aside where it parts no tokens), or the best is the compiler's
 //      own (fixit, note-fixit, suggestion) and every different one is a
