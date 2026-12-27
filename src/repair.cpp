@@ -1048,10 +1048,20 @@ CandidateChoice choose_candidate(const std::vector<VerifiedCandidate>& v) {
         }
         return n;
     };
+    // A compiler stops early at some wrong tokens: "(" for a missing ";" can
+    // leave fewer errors only because the rest were never looked for. Where
+    // the compiler has a fix of its own that shows no new error, a token
+    // Hydrogen guessed that does show one comes after everything else.
+    const bool clean_fix = std::ranges::any_of(v, [](const VerifiedCandidate& x) {
+        return x.candidate.origin <= Origin::suggestion && x.unmasked == 0 && x.warnings_added == 0;
+    });
+    const auto derails = [&](std::size_t i) {
+        return clean_fix && v[i].candidate.origin == Origin::token && v[i].unmasked > 0;
+    };
     std::stable_sort(c.order.begin(), c.order.end(), [&](std::size_t a, std::size_t b) {
-        const auto ka = std::make_tuple(v[a].errors_after, v[a].warnings_added, static_cast<int>(v[a].candidate.origin),
+        const auto ka = std::make_tuple(derails(a), v[a].errors_after, v[a].warnings_added, static_cast<int>(v[a].candidate.origin),
                                         bytes(a));
-        const auto kb = std::make_tuple(v[b].errors_after, v[b].warnings_added, static_cast<int>(v[b].candidate.origin),
+        const auto kb = std::make_tuple(derails(b), v[b].errors_after, v[b].warnings_added, static_cast<int>(v[b].candidate.origin),
                                         bytes(b));
         return ka < kb;
     });
@@ -1063,7 +1073,7 @@ CandidateChoice choose_candidate(const std::vector<VerifiedCandidate>& v) {
     std::vector<std::size_t> different;
     for (std::size_t k = 1; k < c.order.size(); ++k) {
         const VerifiedCandidate& o = v[c.order[k]];
-        if (o.errors_after != best.errors_after || o.warnings_added != best.warnings_added) {
+        if (derails(c.order[k]) || o.errors_after != best.errors_after || o.warnings_added != best.warnings_added) {
             break;
         }
         if (best.candidate.file != o.candidate.file || !same_tokens(best.bytes_after, o.bytes_after)) {
@@ -1071,11 +1081,13 @@ CandidateChoice choose_candidate(const std::vector<VerifiedCandidate>& v) {
         }
     }
     if (different.empty()) {
-        const bool tied = c.order.size() > 1 && v[c.order[1]].errors_after == best.errors_after &&
+        const bool tied = c.order.size() > 1 && !derails(c.order[1]) && v[c.order[1]].errors_after == best.errors_after &&
                           v[c.order[1]].warnings_added == best.warnings_added;
         c.why = c.order.size() == 1 ? "the only candidate that holds"
                 : tied               ? "the candidates as good as it give the same tokens"
-                                     : "every other candidate leaves more errors or adds warnings";
+                : derails(c.order.back())
+                    ? "every other candidate leaves more errors, adds warnings, or is a guess that shows new errors"
+                    : "every other candidate leaves more errors or adds warnings";
         return c;
     }
     const bool compilers = best.candidate.origin <= Origin::suggestion;

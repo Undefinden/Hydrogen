@@ -277,7 +277,14 @@ std::expected<ProcessResult, Error> run_process(const ProcessSpec& spec) {
     }
     argvp.push_back(nullptr);
     pid_t pid = 0;
-    const int rc = posix_spawnp(&pid, argvp[0], &fa, nullptr, argvp.data(), envp.data());
+    // In a process group of its own: when time runs out, the program and
+    // whatever it started (cc1plus under the driver) end too.
+    posix_spawnattr_t attr;
+    posix_spawnattr_init(&attr);
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
+    posix_spawnattr_setpgroup(&attr, 0);
+    const int rc = posix_spawnp(&pid, argvp[0], &fa, &attr, argvp.data(), envp.data());
+    posix_spawnattr_destroy(&attr);
     posix_spawn_file_actions_destroy(&fa);
     if (rc != 0) {
         std::error_code ec;
@@ -294,7 +301,7 @@ std::expected<ProcessResult, Error> run_process(const ProcessSpec& spec) {
         }
         if (std::chrono::steady_clock::now() >= deadline) {
             r.timed_out = true;
-            kill(pid, SIGKILL);
+            kill(-pid, SIGKILL);
             waitpid(pid, &status, 0);
             break;
         }
