@@ -82,7 +82,7 @@ if(UPDATE_URL AND UPDATE_REPO)
 else()
   put("| Update channel | none configured: `hydrogen update` refuses |")
 endif()
-put("| Platform | Windows x64 (MinGW-w64, UCRT); Linux not tested |")
+put("| Platform | Windows x64 (MinGW-w64, UCRT); Linux and macOS are tested by .github/workflows/tests.yml |")
 put("")
 
 set(compilers gcc)
