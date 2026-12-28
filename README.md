@@ -64,7 +64,7 @@ the compiler. Each is repaired, the program builds and runs, and
 
 ![hydrogen repair ends with 3 errors before and 0 after](media/repair.png)
 
-**The test suite** ([video, 4 min 50 s](media/tests.mp4)). Every test of the
+**The test suite** ([video, 5 min 2 s](media/tests.mp4)). Every test of the
 GCC build, 62 of 62 passed.
 
 ![ctest reports 100% tests passed out of 62](media/tests.png)
