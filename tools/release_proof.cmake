@@ -5,8 +5,8 @@
 # fuzz seeds, and both corpora; written as Markdown for the release notes.
 #
 #   cmake -DSOURCE=<checkout> -DOUT=<dir> -DGCC_BIN=<dir> [-DCLANG_BIN=<dir>]
-#         [-DUPDATE_URL=https://undefinden.com/hydrogen/latest.json
-#          -DUPDATE_REPO=undefinden/hydrogen]
+#         [-DUPDATE_URL=https://api.github.com/repos/Undefinden/Hydrogen/releases/latest
+#          -DUPDATE_REPO=Undefinden/Hydrogen]
 #         [-DCORPUS1=<headers dir> -DCORPUS1_NAME=<name>]...
 #         -P tools/release_proof.cmake
 #
