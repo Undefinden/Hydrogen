@@ -15,7 +15,7 @@ receipt.
   holds every fix to what it says.
 - MIT licensed (LICENSE). Made by [Undefinden](https://undefinden.com);
   releases are at
-  [github.com/undefinden/hydrogen](https://github.com/undefinden/hydrogen/releases).
+  [github.com/Undefinden/Hydrogen](https://github.com/Undefinden/Hydrogen/releases).
 
 ## Download
 
@@ -569,25 +569,28 @@ one written, not who wrote it.
 
 ## Updates
 
-`hydrogen update` reads the document that names the latest release, from the
-address the build was configured with. Undefinden's releases are built with:
+`hydrogen update` asks GitHub which release is the latest, at the address the
+build was configured with. Undefinden's releases are built with:
 
 ```
-cmake -S . -B build -DHYDROGEN_UPDATE_URL=https://undefinden.com/hydrogen/latest.json \
-      -DHYDROGEN_UPDATE_REPO=undefinden/hydrogen
+cmake -S . -B build \
+      -DHYDROGEN_UPDATE_URL=https://api.github.com/repos/Undefinden/Hydrogen/releases/latest \
+      -DHYDROGEN_UPDATE_REPO=Undefinden/Hydrogen
 ```
 
-The document has the form of GitHub's "latest release". It must name
+The repository is spelled as GitHub spells it, capitals too: the addresses are
+compared byte for byte. GitHub's answer must name
 `hydrogen-windows-x86_64.exe` and `hydrogen-windows-x86_64.exe.sha256`, each
 at that tag's own address among the repository's GitHub release downloads:
-the document says which version is latest, and cannot send Hydrogen anywhere
-else for it. The download is checked against that
-digest and must be a Windows executable; the running executable is renamed
-to `.old` and the new one put in its place in one step, and the old one is
-put back if that fails. Without a configured channel (as in a
-build from source with neither option), and on systems
-whose C++ standard library has no HTTPS (everything but Windows here),
-`update` refuses with exit 2. The checksum comes from the same release as the
+the answer says which version is latest, and cannot send Hydrogen anywhere
+else for it. GitHub answers 60 such questions an hour from one address
+without an account; past that, `update` fails with exit 3 and changes nothing.
+The download is checked against that digest and must be a Windows executable;
+the running executable is renamed to `.old` and the new one put in its place
+in one step, and the old one is put back if that fails. Without a configured
+channel (as in a build from source with neither option), and on systems whose
+C++ standard library has no HTTPS (everything but Windows here), `update`
+refuses with exit 2. The checksum comes from the same release as the
 download: it proves the download arrived as published, not who published it.
 
 ## Allocation
@@ -689,13 +692,11 @@ The tests (`ctest`):
    with defects it must fix back to the checkout's bytes, extra fuzz seeds,
    and the corpora, and writes `verification.md` for the release notes.
 3. Package it: `tools/package.cmake` writes `hydrogen-windows-x86_64.exe`
-   and its `.sha256`, the two assets `hydrogen update` looks for, and
-   `latest.json`, the document that names them.
+   and its `.sha256`, the two assets `hydrogen update` looks for.
 4. Draft the `v1.0.0` release on GitHub, with the two assets and the
    verification attached. Run `.github/workflows/downloads.yml` on it: it
    builds the Linux and macOS downloads, runs the tests, tries each on
    systems that did not build it, and attaches it with its `.sha256`. It
-   refuses a release that is already published. Then publish the draft,
-   which makes the tag.
-5. Then publish `latest.json` at https://undefinden.com/hydrogen/latest.json.
-   Last, so that it never names a download that is not there yet.
+   refuses a release that is already published.
+5. Publish the draft, which makes the tag. From then on GitHub names it as
+   the latest release, and `hydrogen update` finds it.

@@ -82,9 +82,9 @@ The first release.
   unknown rule is refused.
 - A canonical SHA-256 receipt per run, written atomically; `hydrogen
   verify` re-checks it.
-- `hydrogen update` (Windows): the document at undefinden.com names the latest
-  release; the download must come from the release of undefinden/hydrogen on
-  GitHub that it names, and is checksum-verified.
+- `hydrogen update` (Windows): GitHub names the latest release of
+  Undefinden/Hydrogen; the download must come from that release, and is
+  checksum-verified.
 
 **Build**
 - C++23, no link-time dependencies, GCC 16 and Clang 23; reproducible builds.

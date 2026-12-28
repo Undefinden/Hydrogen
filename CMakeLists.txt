@@ -20,9 +20,10 @@ endif()
 # The update channel: the https:// address of the document that names the
 # latest release, and the GitHub repository, as owner/name, whose release
 # downloads are the only ones it may name. Undefinden's releases set them to
-# https://undefinden.com/hydrogen/latest.json and undefinden/hydrogen. With
-# either empty, the build has no update channel and `hydrogen update` refuses
-# (exit 2) rather than guess one.
+# https://api.github.com/repos/Undefinden/Hydrogen/releases/latest
+# and Undefinden/Hydrogen, spelled as GitHub spells it: addresses are compared
+# byte for byte. With either empty, the build has no update channel and
+# `hydrogen update` refuses (exit 2) rather than guess one.
 set(HYDROGEN_UPDATE_URL "" CACHE STRING "https:// address of the document hydrogen update reads")
 set(HYDROGEN_UPDATE_REPO "" CACHE STRING "GitHub owner/name whose release downloads hydrogen update takes")
 
