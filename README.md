@@ -1,3 +1,5 @@
+<p align="center"><img src="media/logo.png" width="200" alt="The Hydrogen logo: a salamander in the shape of a C, eating two pluses"></p>
+
 # Hydrogen
 
 A strict, deterministic gatekeeper for C and C++ header guards and macro
