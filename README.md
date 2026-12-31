@@ -142,8 +142,8 @@ groups after one opened by a literal `1`. It is off by default because a
 group may be meant for one compiler alone. But it finds real defects: MinGW-w64's
 `xmltrnsf.h` has `#define__MIDL_...` (a missing space) inside
 `#ifndef __MIDL_...`. That is a latent bug, not a deliberate one: it is
-masked only because `wbemdisp.h`, included first, defines the macro, so the
-group is skipped in every build that includes the two in that order.
+masked only because `rpcndr.h`, which `xmltrnsf.h` includes first, defines
+the macro, so the group is skipped.
 
 HT004 (a header with both `#pragma once` and an include guard) was
 considered and left out: the two together are a common, deliberate
