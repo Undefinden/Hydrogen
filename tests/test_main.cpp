@@ -1225,6 +1225,14 @@ void test_build_parts() {
     check(has("-mno-incremental-linker-compatible") && has("-fdiagnostics-absolute-paths") &&
               !has("-fno-diagnostics-show-caret"),
           "Clang for Windows: no time stamp in the object, carets kept for its fix-its");
+    {
+        CompileCommand in_source = cmd;
+        in_source.directory = fs::path(at("/proj"));
+        in_source.args = {"g++", "-Iinc", "-I.", "-c", "src/a.cpp", "-o", "a.o"};
+        sc = shadow_command(in_source, at("/proj"), at("/tmp/sh"), at("/proj"), gnu, at("/tmp/o/0.o"), at("/tmp/o/0.d"));
+        check(has("-I" + at("/tmp/sh/inc")) && has("-I" + at("/tmp/sh")) && has(at("/tmp/sh/src/a.cpp")),
+              "built in the source tree: its paths are moved like any other");
+    }
     for (const auto& [bad, why] : std::vector<std::pair<S, std::string>>{
              {{"g++", "@flags.rsp", "-c", "../src/a.cpp"}, "a response file"},
              {{"g++", "-fmodules-ts", "-c", "../src/a.cpp"}, "module scanning: -fmodules-ts"},
