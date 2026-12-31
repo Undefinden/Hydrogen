@@ -142,6 +142,21 @@ if(CASE STREQUAL "repair_fix" OR CASE STREQUAL "repair_clang_fix")
   if(EXISTS "${dir}/.hydrogen-receipt.json" OR EXISTS "${dir}/.hydrogen-undo")
     message(FATAL_ERROR "${CASE}: undo left the receipt or the backup")
   endif()
+  # The same with the database in the directory itself, as a build made in
+  # the source tree leaves it, and its commands run from there.
+  file(READ "${dir}/build/compile_commands.json" db)
+  string(REPLACE "\"directory\": \"${dir}/build\"" "\"directory\": \"${dir}\"" db "${db}")
+  file(WRITE "${dir}/compile_commands.json" "${db}")
+  file(REMOVE_RECURSE "${dir}/build")
+  run(repair "${dir}" --build "${dir}" --fix)
+  if(NOT code EQUAL 1)
+    message(FATAL_ERROR "${CASE}: repair with the database in the directory exited ${code}, not 1\n${out}${err}")
+  endif()
+  same("${dir}/src/main.cpp" "${repaired}" "the file repaired with the database in the directory")
+  run(check "${dir}" --build "${dir}" --no-input)
+  if(NOT code EQUAL 0)
+    message(FATAL_ERROR "${CASE}: check with the database in the directory exited ${code}, not 0\n${out}${err}")
+  endif()
 elseif(CASE STREQUAL "repair_session")
   # A number alone does nothing; yes takes; undo takes it back and asks
   # again; accept all takes the rest; only write writes.
