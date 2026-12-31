@@ -274,6 +274,13 @@ bool path_inside(const fs::path& p, const fs::path& dir) {
     return relative_under(absolute_normal(p, base), absolute_normal(dir, base)).has_value();
 }
 
+// Inside dir, and not dir itself: a build directory that is the checked
+// directory holds the project's own files, so nothing in it is left out.
+static bool strictly_under(const fs::path& p, const fs::path& dir) {
+    const auto rel = relative_under(p, dir);
+    return rel && !rel->empty();
+}
+
 // ---------------------------------------------------------------- the database
 
 std::vector<std::string> split_windows_command(std::string_view s) {
@@ -710,7 +717,7 @@ std::expected<std::vector<std::string>, std::string> shadow_command(const Compil
     if (driver == "cl" || driver == "clang-cl") {
         return std::unexpected("an MSVC-style driver (" + driver + "), whose options Hydrogen does not read");
     }
-    const bool build_inside = relative_under(build_dir, root).has_value();
+    const bool build_inside = strictly_under(build_dir, root);
     const auto map = [&](std::string_view p) -> std::string {
         const fs::path abs = absolute_normal(utf8_path(p), cmd.directory);
         if (build_inside && relative_under(abs, build_dir)) {
@@ -874,7 +881,7 @@ std::expected<std::unique_ptr<Build>, Error> Build::open(const fs::path& root_in
                                        cmds.error()));
     }
     b->build_dir_ = compdb.parent_path();
-    b->build_dir_inside_ = relative_under(b->build_dir_, b->root_).has_value();
+    b->build_dir_inside_ = strictly_under(b->build_dir_, b->root_);
 
     std::vector<CompileCommand> mine;
     std::set<std::string> seen;
